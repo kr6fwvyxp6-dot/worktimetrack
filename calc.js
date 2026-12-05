@@ -140,6 +140,26 @@ export function mergeList(existing, incoming, key = 'id') {
   return out;
 }
 
+/* ---------- etä- ja konttorityö ---------- */
+// Työjakson mode: 'remote' (etä) tai 'office' (konttori); vanhoissa jaksoissa ei merkintää.
+export const MODE_LABEL = { remote: 'etä', office: 'konttori' };
+// Päivän työmuoto: konttori, jos päivällä on yksikin konttorijakso; muuten etä, jos etäjakso; muuten null.
+export function dayMode(ss) {
+  if (ss.some(s => s.mode === 'office')) return 'office';
+  if (ss.some(s => s.mode === 'remote')) return 'remote';
+  return null;
+}
+// Laskee päivät, joilla on töitä: {office, remote, unmarked}.
+export function modeCounts(infos) {
+  const c = { office: 0, remote: 0, unmarked: 0 };
+  for (const i of infos) {
+    if (!i.ss.length) continue;
+    const m = dayMode(i.ss);
+    if (m) c[m]++; else c.unmarked++;
+  }
+  return c;
+}
+
 export const BACKUP_DAYS = 7;
 // Pitääkö muistuttaa varmuuskopiosta? Vain jos tietoja on.
 export function backupDue(lastBackup, hasData, nowMs, days = BACKUP_DAYS) {
