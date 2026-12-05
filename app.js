@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.3.1';
+const APP_VERSION = '2.3.2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -82,11 +82,11 @@ function render() {
   const run = ti.ss.find(s => !s.end);
   const running = runningSession();
   $('starts').hidden = !!running; $('punch').hidden = !running;
-  if (running) $('punchS').textContent = (running.mode === 'office' ? 'konttorityö' : running.mode === 'remote' ? 'etätyö' : 'työ') + ' alkoi klo ' + running.start + (running.date !== t ? ' (' + fdate(running.date) + ')' : '') + (running.mode === 'office' ? ' · ajo kotiin kirjataan' : '');
+  if (running) $('punchS').textContent = (running.mode === 'office' ? 'toimistotyö' : running.mode === 'remote' ? 'etätyö' : 'työ') + ' alkoi klo ' + running.start + (running.date !== t ? ' (' + fdate(running.date) + ')' : '') + (running.mode === 'office' ? ' · ajo kotiin kirjataan' : '');
   $('todayTxt').innerHTML = 'Tänään <b>' + hfmt(ti.net) + '</b>' + (ti.target ? ' / ' + hfmt(ti.target) + ' h' : ' h, ei tavoitetta') + (ti.lunch ? ' <span class="muted">(tauko −' + ti.lunch + ' min)</span>' : '');
   $('todayBar').style.width = (ti.target ? Math.min(100, ti.net / ti.target * 100) : 0) + '%';
   const kmT = fi(st.km, 0) + ' km'; document.querySelectorAll('.cmKm').forEach(e => e.textContent = kmT);
-  const items = [...ti.ss.map(s => ({ t: s.start, h: (s.mode === 'office' ? 'Konttori ' : s.mode === 'remote' ? 'Etä ' : 'Työ ') + esc(s.start) + '–' + (s.end ? esc(s.end) : '…'), r: s.end ? hfmt(dur(s)) : 'käynnissä' })),
+  const items = [...ti.ss.map(s => ({ t: s.start, h: (s.mode === 'office' ? 'Toimisto ' : s.mode === 'remote' ? 'Etä ' : 'Työ ') + esc(s.start) + '–' + (s.end ? esc(s.end) : '…'), r: s.end ? hfmt(dur(s)) : 'käynnissä' })),
     ...model.drives.filter(d => d.date === t).map(d => ({ t: d.time || '', h: esc(d.from) + ' → ' + esc(d.to), r: fi(d.km, 0) + ' km' }))].sort((a, b) => a.t < b.t ? -1 : 1);
   $('todayList').innerHTML = items.length ? items.map(i => '<li><span class="muted nowrap">' + esc(i.t) + '</span><span class="g">' + i.h + '</span><span class="r">' + i.r + '</span></li>').join('') : '<li class="empty">Ei vielä kirjauksia tänään.</li>';
   if (view === 'paivat') renderDays(); if (view === 'ajot') renderDrives(); if (view === 'raportit') renderReport(); if (view === 'asetukset') renderTrash();
@@ -129,14 +129,14 @@ $('toastU').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('toast').cl
 const runningSession = () => data.sessions.find(x => !x.end && !x.deleted_at);
 const commute = (now, out) => ({ id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? 'Koti' : 'Työpaikka', to: out ? 'Työpaikka' : 'Koti', purpose: 'Asunnon ja työpaikan välinen matka', km: num(S().km), claim: false });
 const gone = r => Object.assign({}, r, { deleted_at: Date.now() });
-// Työn aloitus: etätyö tai konttori. Konttori kirjaa samalla ajon kotoa töihin (yksi tallennus, Peru perii molemmat).
+// Työn aloitus: etätyö tai toimisto. Toimisto kirjaa samalla ajon kotoa töihin (yksi tallennus, Peru perii molemmat).
 function startWork(mode) {
   if (runningSession()) return;
   const now = new Date(), s = { id: rid(), date: ymd(now), start: hm(now), end: null, ts: now.getTime(), mode };
   if (mode === 'office') {
     const x = commute(now, true);
     write([['sessions', s], ['drives', x]]);
-    toast('Konttori alkoi klo ' + s.start + ', ajo ' + fi(x.km, 0) + ' km', () => write([['sessions', gone(s)], ['drives', gone(x)]]));
+    toast('Toimistotyö alkoi klo ' + s.start + ', ajo ' + fi(x.km, 0) + ' km', () => write([['sessions', gone(s)], ['drives', gone(x)]]));
   } else {
     write([['sessions', s]]);
     toast('Etätyö alkoi klo ' + s.start, () => softDel('sessions', s));
@@ -184,7 +184,7 @@ function drawDay() {
     '<p class="muted">Tehty ' + hfmt(i.net) + ' h · tavoite ' + hfmt(i.target) + ' h · erotus <b class="' + (i.diff >= 0 ? 'pos' : 'neg') + '">' + hfmt(i.diff, true) + '</b></p>' +
     i.ss.map(s => '<div class="sess" data-id="' + esc(s.id) + '"><input type="time" data-f="start" value="' + esc(s.start) + '" aria-label="Alku"><span>–</span><input type="time" data-f="end" value="' + esc(s.end || '') + '" aria-label="Loppu"><button data-del aria-label="Poista jakso">✕</button></div>').join('') +
     '<button id="edAdd" style="width:100%">+ Lisää työjakso</button>' +
-    (i.ss.length ? '<label class="chk"><input type="checkbox" id="edRemote" ' + (dayMode(i.ss) === 'remote' ? 'checked' : '') + '> Etäpäivä (muuten konttoripäivä)</label>' : '') +
+    (i.ss.length ? '<label class="chk"><input type="checkbox" id="edRemote" ' + (dayMode(i.ss) === 'remote' ? 'checked' : '') + '> Etäpäivä (muuten toimistopäivä)</label>' : '') +
     (i.weekday || !st.lunchWeekdays
       ? '<label class="chk"><input type="checkbox" id="edLunch" ' + (model.dayMeta(d).lunch !== false ? 'checked' : '') + '> Vähennä ruokatauko ' + st.lunch + ' min' + (st.lunchAfter > 0 ? ' (kun töitä ≥ ' + fi(st.lunchAfter, 1) + ' h)' : '') + '</label>'
       : '<p class="muted">Viikonloppuna ruokataukoa ei vähennetä.</p>') +
@@ -211,7 +211,7 @@ function drawDay() {
       toast('Työjakso poistettu', () => { restore('sessions', s); if (edDate) drawDay(); });
     };
   });
-  // Etäpäivä-ruutu: merkitsee päivän kaikki jaksot etä- tai konttorityöksi. Ajoja ei lisätä eikä poisteta.
+  // Etäpäivä-ruutu: merkitsee päivän kaikki jaksot etä- tai toimistotyöksi. Ajoja ei lisätä eikä poisteta.
   if ($('edRemote')) $('edRemote').onchange = e => { const m = e.target.checked ? 'remote' : 'office'; save(i.ss.map(s => ['sessions', Object.assign({}, data.sessions.find(x => x.id === s.id), { mode: m })])); };
   const dm = patch => Object.assign({ date: d }, model.dayMeta(d), patch);
   if ($('edLunch')) $('edLunch').onchange = e => { const o = dm(); if (e.target.checked) delete o.lunch; else o.lunch = false; save([['days', o]]); };
@@ -311,7 +311,7 @@ function renderReport() {
   c.days.forEach(i => { net += i.net; if (f && i.date >= f && i.date < today()) diff += i.diff; });
   c.drives.forEach(x => { x.type === 'commute' ? ck += x.km : ok += x.km; if (x.claim !== false) eur += x.km * rate(x.date); });
   const mc = modeCounts(c.days);
-  $('rStats').innerHTML = [[mc.remote + ' pv', 'Etäpäivät'], [mc.office + ' pv', 'Konttoripäivät'], [hfmt(net) + ' h', 'Tehty työaika'], [hfmt(diff, true) + ' h', 'Saldon muutos'], [fi(ck, 0) + ' km', 'Työmatkat koti–työ'], [fi(ok, 0) + ' km', 'Muut ajot'], [fi(eur, 2) + ' €', 'Matkalaskulle'], [fi(ck + ok, 0) + ' km', 'Ajot yhteensä']].map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
+  $('rStats').innerHTML = [[mc.remote + ' pv', 'Etäpäivät'], [mc.office + ' pv', 'Toimistopäivät'], [hfmt(net) + ' h', 'Tehty työaika'], [hfmt(diff, true) + ' h', 'Saldon muutos'], [fi(ck, 0) + ' km', 'Työmatkat koti–työ'], [fi(ok, 0) + ' km', 'Muut ajot'], [fi(eur, 2) + ' €', 'Matkalaskulle'], [fi(ck + ok, 0) + ' km', 'Ajot yhteensä']].map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
 }
 const libs = {};
 function lib(url, g) { return libs[url] ??= new Promise((ok, no) => { if (window[g]) return ok(); const s = document.createElement('script'); s.src = url; s.onload = () => ok(); s.onerror = () => { delete libs[url]; no(new Error('lib')); }; document.head.appendChild(s); }); }
@@ -329,7 +329,7 @@ $('xXlsx').onclick = async () => {
   const c = collect(); if (!c) return; $('xMsg').textContent = 'Muodostetaan…';
   try { await lib(XURL, 'XLSX'); } catch (e) { $('xMsg').textContent = 'Excel-kirjasto ei latautunut. Avaa sovellus kerran verkkoyhteydellä.'; return; }
   const st = S(), f = model.firstDate(); let run = model.saldoUntil(c.a);
-  const w = [['Päivä', 'Viikonpäivä', 'Etä/konttori', 'Jaksot', 'Brutto h', 'Ruokatauko min', 'Työaika h', 'Tavoite h', 'Erotus h', 'Saldo h', 'Ei tavoitetta']];
+  const w = [['Päivä', 'Viikonpäivä', 'Etä/toimisto', 'Jaksot', 'Brutto h', 'Ruokatauko min', 'Työaika h', 'Tavoite h', 'Erotus h', 'Saldo h', 'Ei tavoitetta']];
   c.days.forEach(i => {
     const counts = f && i.date >= f && i.date < today(); if (counts) run += i.diff;
     w.push([fdateY(i.date), WD[pd(i.date).getDay()], MODE_LABEL[dayMode(i.ss)] || '', i.ss.map(s => s.start + '–' + (s.end || '')).join(', '), +(i.gross / 60).toFixed(2), Math.round(i.lunch), +(i.net / 60).toFixed(2), +(i.target / 60).toFixed(2), counts ? +(i.diff / 60).toFixed(2) : '', counts ? +(run / 60).toFixed(2) : '', i.off ? 'x' : '']);
@@ -340,7 +340,7 @@ $('xXlsx').onclick = async () => {
   s1['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 10 }, { wch: 26 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }];
   s2['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 9 }, { wch: 22 }, { wch: 22 }, { wch: 30 }, { wch: 10 }, { wch: 10 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 8 }];
   XLSX.utils.book_append_sheet(wb, s1, 'Työaika'); XLSX.utils.book_append_sheet(wb, s2, 'Ajot');
-  const metaSheet = XLSX.utils.aoa_to_sheet([['Nimi', st.name], ['Ajanjakso', fdateY(c.a) + ' – ' + fdateY(c.b)], ['Rekisterinumero', st.reg], ['Kotiosoite', st.home], ['Työpaikan osoite', st.work], ['Joustosaldo jakson lopussa h', +(run / 60).toFixed(2)], ['Etäpäivät', modeCounts(c.days).remote], ['Konttoripäivät', modeCounts(c.days).office]]);
+  const metaSheet = XLSX.utils.aoa_to_sheet([['Nimi', st.name], ['Ajanjakso', fdateY(c.a) + ' – ' + fdateY(c.b)], ['Rekisterinumero', st.reg], ['Kotiosoite', st.home], ['Työpaikan osoite', st.work], ['Joustosaldo jakson lopussa h', +(run / 60).toFixed(2)], ['Etäpäivät', modeCounts(c.days).remote], ['Toimistopäivät', modeCounts(c.days).office]]);
   XLSX.utils.book_append_sheet(wb, metaSheet, 'Tiedot');
   await saveFile(fname('Tyoaika ja ajot', c) + '.xlsx', XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 };

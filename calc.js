@@ -140,11 +140,11 @@ export function mergeList(existing, incoming, key = 'id') {
   return out;
 }
 
-/* ---------- etä- ja konttorityö ---------- */
-// Työjakson mode: 'remote' (etä) tai 'office' (konttori); vanhoissa jaksoissa ei merkintää.
-export const MODE_LABEL = { remote: 'etä', office: 'konttori' };
-// Päivän työmuoto (vain päiville, joilla on töitä): oletuksena konttori.
-// Etäpäivä, kun päivällä on etäjakso eikä yhtään konttoriksi merkittyä jaksoa. Merkitsemätön jakso = konttori.
+/* ---------- etä- ja toimistotyö ---------- */
+// Työjakson mode: 'remote' (etä) tai 'office' (toimisto); vanhoissa jaksoissa ei merkintää.
+export const MODE_LABEL = { remote: 'etä', office: 'toimisto' };
+// Päivän työmuoto (vain päiville, joilla on töitä): oletuksena toimisto.
+// Etäpäivä, kun päivällä on etäjakso eikä yhtään toimistoksi merkittyä jaksoa. Merkitsemätön jakso = toimisto.
 export function dayMode(ss) {
   if (!ss.length) return null;
   return ss.some(s => s.mode === 'remote') && !ss.some(s => s.mode === 'office') ? 'remote' : 'office';
