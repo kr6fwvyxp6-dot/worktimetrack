@@ -40,8 +40,8 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
 /* iOS: päivä- ja kellonaikakentillä on oma vähimmäisleveys, joka leventää sivua; tämä antaa niiden kutistua. */
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;height:44px;line-height:42px;padding-top:0;padding-bottom:0;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;line-height:42px;min-height:42px}
-/* Tilapalkin alue: sovellus piirtyy koko näytölle, joten tilapalkin alle tulee kiinteä tumma kaista (tilapalkin teksti on valkoinen). */
-body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:light-dark(#0b0b0b,#0f2a1c);z-index:30}
+/* Tilapalkin alue: sen alle tulee kiinteä vihreä kaista, jottei vieritetty sisältö jää tilapalkin alle. */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--field);z-index:30}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
 .muted{color:var(--mute);font-size:14px}
@@ -53,6 +53,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 
 <style>
 .hero{background:var(--field);padding:calc(10px + env(safe-area-inset-top)) 0 12px}
+/* Koti-valikon sovellus: iPhone piirtää tilapalkin sivun päälle. Varataan sille aina tilaa (vähintään 50 px),
+   koska tilapalkin asetus luetaan vain asennushetkellä eikä turva-alue ole silloin aina käytettävissä. */
+@media (display-mode: standalone){.hero{padding-top:calc(max(env(safe-area-inset-top),50px) + 8px)}body::before{height:max(env(safe-area-inset-top),50px)}}
 .hero .lab{font-size:13px;font-weight:600}
 .hero .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .saldo{font-size:36px;line-height:1.1;margin:2px 0 2px;color:var(--mintInk)}

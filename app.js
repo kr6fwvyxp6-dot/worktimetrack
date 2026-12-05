@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
