@@ -15,7 +15,7 @@ export const hfmt = (m, sign) => {
 };
 
 export const DEF = {
-  name: '', reg: '', home: 'Koti', work: 'Työpaikka', km: 20, target: 7.5, lunch: 30, lunchAfter: 4,
+  name: '', reg: '', home: 'Koti', work: 'Työpaikka', km: 20, target: 7.5, lunch: 30, lunchAfter: 4, lunchWeekdays: true,
   start: '', open: 0, limit: 80, warn: 70, rates: { 2026: 0.55, 2027: 0.58 }
 };
 export const withDefaults = v => {
@@ -36,12 +36,13 @@ export function dayInfo(date, ss, dm, st, nowMs) {
   dm = dm || {};
   let gross = 0;
   for (const s of ss) gross += s.end ? dur(s) : (s.ts ? Math.max(0, (nowMs - s.ts) / 60000) : 0);
-  const lunchOn = dm.lunch !== false && gross > 0 && gross >= st.lunchAfter * 60;
+  const wd = pd(date).getDay(), weekday = wd >= 1 && wd <= 5;
+  // Ruokatauko: ei, jos päivältä poistettu; asetuksella vain arkipäivinä (ma–pe).
+  const lunchOn = dm.lunch !== false && (weekday || !st.lunchWeekdays) && gross > 0 && gross >= st.lunchAfter * 60;
   const lunch = lunchOn ? Math.min(st.lunch, gross) : 0;
-  const wd = pd(date).getDay();
   const target = (wd >= 1 && wd <= 5 && !dm.off) ? st.target * 60 : 0;
   const net = gross - lunch;
-  return { date, ss, gross, lunch, net, target, diff: net - target, off: !!dm.off, lunchOn, note: dm.note || '' };
+  return { date, ss, gross, lunch, net, target, diff: net - target, off: !!dm.off, lunchOn, weekday, note: dm.note || '' };
 }
 
 // Laskentamalli muistissa olevien tietueiden päälle.
@@ -75,7 +76,18 @@ export function createModel(data, nowFn = () => Date.now()) {
     for (let d = f; d < endExcl; d = addD(d, 1)) m += info(d).diff;
     return m;
   };
-  return { st, sessionsOn, dayMeta: d => days.get(d) || {}, info, firstDate, saldoUntil, drives };
+  // Joustosaldo nyt: eilisen loppuun mennessä + tämä päivä.
+  // Tämä päivä lasketaan mukaan heti, kun saldo on sen ansiosta plussalla (työ jatkuu tai tavoite ylittyy),
+  // ja kokonaan, kun päivälle on kirjattu töitä eikä mikään jakso ole käynnissä (päivä on tehty).
+  // Ennen ensimmäistä leimausta tämän päivän tavoitetta ei vähennetä.
+  const saldoNow = today => {
+    const base = saldoUntil(today), i = info(today), f = firstDate();
+    if (!f || today < f) return { base, today: 0, total: base, info: i };
+    const running = i.ss.some(s => !s.end);
+    const t = i.ss.length && !running ? i.diff : Math.max(0, i.diff);
+    return { base, today: t, total: base + t, info: i, running };
+  };
+  return { st, sessionsOn, saldoNow, dayMeta: d => days.get(d) || {}, info, firstDate, saldoUntil, drives };
 }
 
 // Kilometrikorvaus €/km päivän vuodelle; jos vuotta ei ole, viimeisin tiedossa oleva.

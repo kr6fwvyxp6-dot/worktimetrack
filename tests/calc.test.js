@@ -140,3 +140,33 @@ test('varmuuskopiomuistutus viikon välein', () => {
   assert.equal(backupDue(now - 6 * day, true, now), false);
   assert.equal(backupDue(now - 7 * day, true, now), true);
 });
+
+test('ruokatauko vain arkipäivinä (oletus), asetuksella myös viikonloppuna', () => {
+  const sat = [S('2026-12-05', '08:00', '16:00')];
+  assert.equal(dayInfo('2026-12-05', sat, {}, st, 0).lunch, 0);
+  assert.equal(dayInfo('2026-12-05', sat, {}, st, 0).diff, 480);
+  assert.equal(dayInfo('2026-12-05', sat, {}, withDefaults({ lunchWeekdays: false }), 0).lunch, 30);
+  assert.equal(dayInfo('2026-12-07', [S('2026-12-07', '08:00', '16:00')], {}, st, 0).lunch, 30);
+});
+
+test('joustosaldo nyt sisältää tämän päivän', () => {
+  // pe 4.12.: 7:00 työtä − 0:30 tauko − 7:30 tavoite = −1:00. la 5.12.: 1:15 työtä, ei tavoitetta.
+  const data = { settings: { start: '2026-12-04' }, sessions: [S('2026-12-04', '08:00', '15:00'), S('2026-12-05', '09:00', '10:15')] };
+  const m = createModel(data);
+  const n = m.saldoNow('2026-12-05');
+  assert.equal(n.base, -60);
+  assert.equal(n.today, 75);
+  assert.equal(n.total, 15);
+});
+
+test('arkipäivän tavoite vähennetään vasta kun päivän työt on tehty', () => {
+  const ts = new Date(2026, 11, 7, 8, 0).getTime();
+  const running = createModel({ settings: { start: '2026-12-07' }, sessions: [S('2026-12-07', '08:00', null, { ts })] }, () => ts + 60 * 60000);
+  assert.equal(running.saldoNow('2026-12-07').total, 0);   // kesken: ei miinusta
+  const none = createModel({ settings: { start: '2026-12-07' } });
+  assert.equal(none.saldoNow('2026-12-07').total, 0);      // ei vielä leimattu
+  const done = createModel({ settings: { start: '2026-12-07' }, sessions: [S('2026-12-07', '08:00', '15:00')] });
+  assert.equal(done.saldoNow('2026-12-07').total, -60);    // päivä tehty: 6:30 − 7:30
+  const over = createModel({ settings: { start: '2026-12-07' }, sessions: [S('2026-12-07', '08:00', null, { ts })] }, () => ts + 9 * 60 * 60000);
+  assert.equal(over.saldoNow('2026-12-07').total, 60);     // kesken mutta yli tavoitteen: 9:00 − 0:30 − 7:30
+});

@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,11 +71,11 @@ function showSync() {
 /* ---------- render ---------- */
 let view = 'kello', mCur = today().slice(0, 7), aCur = mCur;
 function render() {
-  const st = S(), t = today(), base = model.saldoUntil(t), ti = model.info(t);
-  const after = base + Math.max(0, ti.diff);
-  $('saldo').textContent = hfmt(base, true) + ' h';
-  $('saldoSub').textContent = ti.net > ti.target && ti.target >= 0 && ti.net > 0 ? 'Tänään kertynyt lisäksi ' + hfmt(ti.diff, true) + ' h' : 'Saldo eilisen päivän lopussa';
-  const pct = Math.max(0, Math.min(100, base / (st.limit * 60) * 100));
+  const st = S(), t = today(), sn = model.saldoNow(t), ti = sn.info, after = sn.total;
+  $('saldo').textContent = hfmt(sn.total, true) + ' h';
+  $('saldoSub').textContent = Math.round(sn.today) ? 'sis. tämän päivän ' + hfmt(sn.today, true) + ' h'
+    : sn.running && ti.target > ti.net ? 'tavoitteeseen ' + hfmt(ti.target - ti.net) + ' h' : '';
+  const pct = Math.max(0, Math.min(100, after / (st.limit * 60) * 100));
   $('meterBar').style.width = pct + '%'; $('limitLab').textContent = fi(st.limit, 0) + ' h';
   $('meter').className = 'meter' + (after >= st.limit * 60 ? ' bad' : after >= st.warn * 60 ? ' warn' : '');
   $('alert').innerHTML = after >= st.limit * 60 ? '<div class="alert bad">Joustoraja ' + fi(st.limit, 0) + ' h on täynnä. Pidä vapaata viimeistään nyt.</div>' : after >= st.warn * 60 ? '<div class="alert warn">Saldo lähestyy rajaa: ' + hfmt(st.limit * 60 - after) + ' h jäljellä. Suunnittele vapaapäivä.</div>' : '';
@@ -141,7 +141,7 @@ $('punch').onclick = () => {
 };
 document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
   const st = S(), now = new Date(), out = b.dataset.cm === 'out';
-  const x = { id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? st.home : st.work, to: out ? st.work : st.home, purpose: 'Asunnon ja työpaikan välinen matka', km: num(st.km), claim: true };
+  const x = { id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? st.home : st.work, to: out ? st.work : st.home, purpose: 'Asunnon ja työpaikan välinen matka', km: num(st.km), claim: false };
   write([['drives', x]]);
   toast((out ? 'Koti → Työ' : 'Työ → Koti') + ' kirjattu, ' + fi(x.km, 0) + ' km', () => softDel('drives', x));
 });
@@ -168,7 +168,9 @@ function drawDay() {
     '<p class="muted">Tehty ' + hfmt(i.net) + ' h · tavoite ' + hfmt(i.target) + ' h · erotus <b class="' + (i.diff >= 0 ? 'pos' : 'neg') + '">' + hfmt(i.diff, true) + '</b></p>' +
     i.ss.map(s => '<div class="sess" data-id="' + esc(s.id) + '"><input type="time" data-f="start" value="' + esc(s.start) + '" aria-label="Alku"><span>–</span><input type="time" data-f="end" value="' + esc(s.end || '') + '" aria-label="Loppu"><button data-del aria-label="Poista jakso">✕</button></div>').join('') +
     '<button id="edAdd" style="width:100%">+ Lisää työjakso</button>' +
-    '<label class="chk"><input type="checkbox" id="edLunch" ' + (model.dayMeta(d).lunch !== false ? 'checked' : '') + '> Vähennä ruokatauko ' + st.lunch + ' min' + (st.lunchAfter > 0 ? ' (kun töitä ≥ ' + fi(st.lunchAfter, 1) + ' h)' : '') + '</label>' +
+    (i.weekday || !st.lunchWeekdays
+      ? '<label class="chk"><input type="checkbox" id="edLunch" ' + (model.dayMeta(d).lunch !== false ? 'checked' : '') + '> Vähennä ruokatauko ' + st.lunch + ' min' + (st.lunchAfter > 0 ? ' (kun töitä ≥ ' + fi(st.lunchAfter, 1) + ' h)' : '') + '</label>'
+      : '<p class="muted">Viikonloppuna ruokataukoa ei vähennetä.</p>') +
     '<label class="chk"><input type="checkbox" id="edOff" ' + (i.off ? 'checked' : '') + '> Ei tavoitetta tälle päivälle (loma, sairaus, arkipyhä)</label>' +
     '<p class="muted">Joustovapaapäivänä jätä tämä pois päältä, jolloin päivän 7,5 h vähennetään saldosta.</p>';
   const save = w => { write(w); drawDay(); };
@@ -193,7 +195,7 @@ function drawDay() {
     };
   });
   const dm = patch => Object.assign({ date: d }, model.dayMeta(d), patch);
-  $('edLunch').onchange = e => { const o = dm(); if (e.target.checked) delete o.lunch; else o.lunch = false; save([['days', o]]); };
+  if ($('edLunch')) $('edLunch').onchange = e => { const o = dm(); if (e.target.checked) delete o.lunch; else o.lunch = false; save([['days', o]]); };
   $('edOff').onchange = e => { const o = dm(); if (e.target.checked) o.off = true; else delete o.off; save([['days', o]]); };
 }
 
@@ -229,13 +231,14 @@ $('driveList').onclick = e => {
 const SF = { sName: 'name', sReg: 'reg', sHome: 'home', sWork: 'work', sKm: 'km', sTarget: 'target', sLunch: 'lunch', sLunchAfter: 'lunchAfter', sStart: 'start', sOpen: 'open', sLimit: 'limit', sWarn: 'warn' };
 const NUMF = ['km', 'target', 'lunch', 'lunchAfter', 'open', 'limit', 'warn'];
 function fillSettings() {
-  const st = S(); for (const [id, k] of Object.entries(SF)) $(id).value = NUMF.includes(k) ? String(st[k]).replace('.', ',') : st[k];
+  const st = S(); $('sLunchWd').checked = st.lunchWeekdays !== false; for (const [id, k] of Object.entries(SF)) $(id).value = NUMF.includes(k) ? String(st[k]).replace('.', ',') : st[k];
   const y = new Date().getFullYear(), ys = [...new Set([y - 1, y, y + 1, ...Object.keys(st.rates).map(Number)])].sort();
   $('rates').innerHTML = '<label>Kilometrikorvaus €/km vuosittain</label><div class="row" style="flex-wrap:wrap">' + ys.map(v => '<div style="flex:1 1 100px"><span class="muted">' + v + '</span><input data-y="' + v + '" inputmode="decimal" value="' + esc(st.rates[v] != null ? String(st.rates[v]).replace('.', ',') : '') + '"></div>').join('') + '</div><p class="muted">Verohallinnon verovapaa enimmäismäärä oli 0,55 €/km vuonna 2026 ja on 0,58 €/km vuonna 2027. Käytä työnantajasi hyväksymää määrää.</p>';
   $('rates').querySelectorAll('input').forEach(i => i.onchange = () => { const r = Object.assign({}, S().rates); if (i.value.trim() === '') delete r[i.dataset.y]; else r[i.dataset.y] = num(i.value); setS({ rates: r }); });
   $('appVer').textContent = 'Työaika ja ajot, versio ' + APP_VERSION;
 }
 for (const [id, k] of Object.entries(SF)) $(id).onchange = () => { const v = $(id).value; setS({ [k]: NUMF.includes(k) ? num(v) : v.trim() }); };
+$('sLunchWd').onchange = e => setS({ lunchWeekdays: e.target.checked });
 $('sf').onsubmit = e => e.preventDefault();
 
 /* ---------- tiedostojen tallennus: jakovalikko (iPhone) tai lataus ---------- */
@@ -350,7 +353,7 @@ async function pdf(kind) {
   y += 4; doc.setFont('helvetica', 'bold'); doc.setDrawColor(0); doc.line(L, y - 4, L + W, y - 4);
   doc.text('Asunnon ja työpaikan väliset matkat: ' + fi(ck, 0) + ' km', L, y); doc.text('Muut ajot: ' + fi(ok, 0) + ' km', L + 110, y);
   doc.text('Yhteensä: ' + fi(km, 0) + ' km' + (claim ? '   Korvaus yhteensä: ' + fi(eur, 2) + ' EUR' : ''), L + W, y, { align: 'right' });
-  doc.setFont('helvetica', 'normal'); y += 22; doc.line(L, y, L + 80, y); doc.text('Päiväys ja allekirjoitus', L, y + 5); if (claim) { doc.line(L + 120, y, L + 200, y); doc.text('Hyväksyjä', L + 120, y + 5); }
+  doc.setFont('helvetica', 'normal'); y += 22; if (!claim) { doc.line(L, y, L + 80, y); doc.text('Päiväys ja allekirjoitus', L, y + 5); }
   doc.setFontSize(8); doc.text('Sivu ' + page, L + W, 203, { align: 'right' });
   await saveFile(fname(claim ? 'Matkalasku' : 'Ajopaivakirja', c) + '.pdf', doc.output('arraybuffer'), 'application/pdf');
 }
