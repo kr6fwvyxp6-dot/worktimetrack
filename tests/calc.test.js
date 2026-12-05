@@ -182,8 +182,9 @@ test('etä- ja konttoripäivien laskenta', async () => {
   const o = S('2026-12-08', '08:00', '16:00', { mode: 'office' });
   assert.equal(dayMode([r]), 'remote');
   assert.equal(dayMode([r, { ...o, date: '2026-12-07' }]), 'office'); // sekapäivä = konttoripäivä
-  assert.equal(dayMode([S('2026-12-07', '08:00', '16:00')]), null);
+  assert.equal(dayMode([S('2026-12-07', '08:00', '16:00')]), 'office'); // merkitsemätön = konttori
+  assert.equal(dayMode([]), null);
   const m = createModel({ sessions: [r, o, S('2026-12-09', '08:00', '16:00')] });
   const infos = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map(d => m.info(d));
-  assert.deepEqual(modeCounts(infos), { office: 1, remote: 1, unmarked: 1 });
+  assert.deepEqual(modeCounts(infos), { office: 2, remote: 1 });
 });

@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -182,8 +182,9 @@ function drawDay() {
   const d = edDate, i = model.info(d), st = S();
   $('sheetBody').innerHTML = '<div class="row" style="margin-bottom:8px"><h2 style="margin:0">' + fdate(d) + pd(d).getFullYear() + '</h2><button id="edClose" style="flex:0 0 auto">Valmis</button></div>' +
     '<p class="muted">Tehty ' + hfmt(i.net) + ' h · tavoite ' + hfmt(i.target) + ' h · erotus <b class="' + (i.diff >= 0 ? 'pos' : 'neg') + '">' + hfmt(i.diff, true) + '</b></p>' +
-    i.ss.map(s => '<div class="sess" data-id="' + esc(s.id) + '"><input type="time" data-f="start" value="' + esc(s.start) + '" aria-label="Alku"><span>–</span><input type="time" data-f="end" value="' + esc(s.end || '') + '" aria-label="Loppu"><select data-f="mode" aria-label="Etä vai konttori"><option value="">–</option><option value="remote"' + (s.mode === 'remote' ? ' selected' : '') + '>Etä</option><option value="office"' + (s.mode === 'office' ? ' selected' : '') + '>Konttori</option></select><button data-del aria-label="Poista jakso">✕</button></div>').join('') +
+    i.ss.map(s => '<div class="sess" data-id="' + esc(s.id) + '"><input type="time" data-f="start" value="' + esc(s.start) + '" aria-label="Alku"><span>–</span><input type="time" data-f="end" value="' + esc(s.end || '') + '" aria-label="Loppu"><button data-del aria-label="Poista jakso">✕</button></div>').join('') +
     '<button id="edAdd" style="width:100%">+ Lisää työjakso</button>' +
+    (i.ss.length ? '<label class="chk"><input type="checkbox" id="edRemote" ' + (dayMode(i.ss) === 'remote' ? 'checked' : '') + '> Etäpäivä (muuten konttoripäivä)</label>' : '') +
     (i.weekday || !st.lunchWeekdays
       ? '<label class="chk"><input type="checkbox" id="edLunch" ' + (model.dayMeta(d).lunch !== false ? 'checked' : '') + '> Vähennä ruokatauko ' + st.lunch + ' min' + (st.lunchAfter > 0 ? ' (kun töitä ≥ ' + fi(st.lunchAfter, 1) + ' h)' : '') + '</label>'
       : '<p class="muted">Viikonloppuna ruokataukoa ei vähennetä.</p>') +
@@ -203,8 +204,6 @@ function drawDay() {
       else { n.end = v || null; if (v) delete n.ts; else n.ts = pd(d).getTime() + tmin(n.start) * 60000; }
       save([['sessions', n]]);
     });
-    // Etä/konttori-merkintä jälkikäteen: muuttaa vain merkinnän, ajoja ei lisätä eikä poisteta.
-    row.querySelector('select').onchange = e => { const n = Object.assign({}, s); if (e.target.value) n.mode = e.target.value; else delete n.mode; save([['sessions', n]]); };
     let armed = false;
     row.querySelector('[data-del]').onclick = e => {
       if (!armed) { armed = true; e.currentTarget.textContent = 'Poista?'; e.currentTarget.style.width = 'auto'; return; }
@@ -212,6 +211,8 @@ function drawDay() {
       toast('Työjakso poistettu', () => { restore('sessions', s); if (edDate) drawDay(); });
     };
   });
+  // Etäpäivä-ruutu: merkitsee päivän kaikki jaksot etä- tai konttorityöksi. Ajoja ei lisätä eikä poisteta.
+  if ($('edRemote')) $('edRemote').onchange = e => { const m = e.target.checked ? 'remote' : 'office'; save(i.ss.map(s => ['sessions', Object.assign({}, data.sessions.find(x => x.id === s.id), { mode: m })])); };
   const dm = patch => Object.assign({ date: d }, model.dayMeta(d), patch);
   if ($('edLunch')) $('edLunch').onchange = e => { const o = dm(); if (e.target.checked) delete o.lunch; else o.lunch = false; save([['days', o]]); };
   $('edOff').onchange = e => { const o = dm(); if (e.target.checked) o.off = true; else delete o.off; save([['days', o]]); };
@@ -310,7 +311,7 @@ function renderReport() {
   c.days.forEach(i => { net += i.net; if (f && i.date >= f && i.date < today()) diff += i.diff; });
   c.drives.forEach(x => { x.type === 'commute' ? ck += x.km : ok += x.km; if (x.claim !== false) eur += x.km * rate(x.date); });
   const mc = modeCounts(c.days);
-  $('rStats').innerHTML = [[mc.remote + ' pv', 'Etäpäivät'], [mc.office + ' pv', 'Konttoripäivät'], ...(mc.unmarked ? [[mc.unmarked + ' pv', 'Merkitsemättä (etä/konttori)']] : []), [hfmt(net) + ' h', 'Tehty työaika'], [hfmt(diff, true) + ' h', 'Saldon muutos'], [fi(ck, 0) + ' km', 'Työmatkat koti–työ'], [fi(ok, 0) + ' km', 'Muut ajot'], [fi(eur, 2) + ' €', 'Matkalaskulle'], [fi(ck + ok, 0) + ' km', 'Ajot yhteensä']].map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
+  $('rStats').innerHTML = [[mc.remote + ' pv', 'Etäpäivät'], [mc.office + ' pv', 'Konttoripäivät'], [hfmt(net) + ' h', 'Tehty työaika'], [hfmt(diff, true) + ' h', 'Saldon muutos'], [fi(ck, 0) + ' km', 'Työmatkat koti–työ'], [fi(ok, 0) + ' km', 'Muut ajot'], [fi(eur, 2) + ' €', 'Matkalaskulle'], [fi(ck + ok, 0) + ' km', 'Ajot yhteensä']].map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
 }
 const libs = {};
 function lib(url, g) { return libs[url] ??= new Promise((ok, no) => { if (window[g]) return ok(); const s = document.createElement('script'); s.src = url; s.onload = () => ok(); s.onerror = () => { delete libs[url]; no(new Error('lib')); }; document.head.appendChild(s); }); }

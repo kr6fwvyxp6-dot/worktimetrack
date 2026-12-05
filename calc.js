@@ -143,20 +143,16 @@ export function mergeList(existing, incoming, key = 'id') {
 /* ---------- etä- ja konttorityö ---------- */
 // Työjakson mode: 'remote' (etä) tai 'office' (konttori); vanhoissa jaksoissa ei merkintää.
 export const MODE_LABEL = { remote: 'etä', office: 'konttori' };
-// Päivän työmuoto: konttori, jos päivällä on yksikin konttorijakso; muuten etä, jos etäjakso; muuten null.
+// Päivän työmuoto (vain päiville, joilla on töitä): oletuksena konttori.
+// Etäpäivä, kun päivällä on etäjakso eikä yhtään konttoriksi merkittyä jaksoa. Merkitsemätön jakso = konttori.
 export function dayMode(ss) {
-  if (ss.some(s => s.mode === 'office')) return 'office';
-  if (ss.some(s => s.mode === 'remote')) return 'remote';
-  return null;
+  if (!ss.length) return null;
+  return ss.some(s => s.mode === 'remote') && !ss.some(s => s.mode === 'office') ? 'remote' : 'office';
 }
-// Laskee päivät, joilla on töitä: {office, remote, unmarked}.
+// Laskee päivät, joilla on töitä: {office, remote}.
 export function modeCounts(infos) {
-  const c = { office: 0, remote: 0, unmarked: 0 };
-  for (const i of infos) {
-    if (!i.ss.length) continue;
-    const m = dayMode(i.ss);
-    if (m) c[m]++; else c.unmarked++;
-  }
+  const c = { office: 0, remote: 0 };
+  for (const i of infos) { const m = dayMode(i.ss); if (m) c[m]++; }
   return c;
 }
 
