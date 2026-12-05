@@ -4,7 +4,7 @@ Yksinkertainen työajan, joustosaldon ja työajojen seuranta iPhonelle. Sovellus
 
 ## Toiminnot
 
-- Työn aloitus napeilla **Etätyö** tai **Konttori** ja lopetus napilla **Lopeta työ**. Konttori kirjaa automaattisesti ajon Koti → Työpaikka aloitettaessa ja Työpaikka → Koti lopetettaessa. Aikoja voi muokata jälkikäteen, ja päivän voi merkitä etäpäiväksi (oletus konttoripäivä, myös vanhoille merkinnöille), ja päivälle voi lisätä useita työjaksoja.
+- Työn aloitus napeilla **Etätyö** tai **Toimisto** ja lopetus napilla **Lopeta työ**. Toimisto kirjaa automaattisesti ajon Koti → Työpaikka aloitettaessa ja Työpaikka → Koti lopetettaessa. Aikoja voi muokata jälkikäteen, ja päivän voi merkitä etäpäiväksi (oletus toimistopäivä, myös vanhoille merkinnöille), ja päivälle voi lisätä useita työjaksoja.
 - Ma–pe tavoite 7,5 h (asetus). Viikonloppuna ei tavoitetta, kaikki tehty kertyy saldoon.
 - Ruokatauko 30 min vähennetään automaattisesti arkipäivinä (asetukset: minuutit, minimityöaika ja vain arkipäivinä). Tauon voi poistaa yksittäiseltä päivältä.
 - "Ei tavoitetta" -päivä (loma, sairaus, arkipyhä). Tyhjä arkipäivä vähentää saldoa 7,5 h (joustovapaa).
@@ -12,7 +12,7 @@ Yksinkertainen työajan, joustosaldon ja työajojen seuranta iPhonelle. Sovellus
 - Työmatkanapit Koti → Työ ja Työ → Koti. Kilometrit tallentuvat kirjaukseen, joten asetuksen muutos ei muuta vanhoja. Työmatkat eivät oletuksena mene matkalaskulle (voi muuttaa ajon muokkauksesta).
 - Muut ajot: päivä, klo, lähtö, määränpää, tarkoitus, mittarilukemat, km ja "mukaan matkalaskulle".
 - Kilometrikorvaus €/km vuosittain.
-- Raportit valitulta ajanjaksolta: etä- ja konttoripäivien määrä, Excel (työaika + juokseva saldo, ajot, tiedot), PDF-ajopäiväkirja ja PDF-matkalasku (liitteeksi matkalaskuohjelmaan, ilman allekirjoituskohtia).
+- Raportit valitulta ajanjaksolta: etä- ja toimistopäivien määrä, Excel (työaika + juokseva saldo, ajot, tiedot), PDF-ajopäiväkirja ja PDF-matkalasku (liitteeksi matkalaskuohjelmaan, ilman allekirjoituskohtia).
 
 ## Miten tiedot säilyvät
 
