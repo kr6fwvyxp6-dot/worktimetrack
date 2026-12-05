@@ -140,21 +140,19 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 </section>
 
 <section class="view" id="v-ajot">
-  <h2>Työmatka yhdellä napilla</h2>
-  <div class="cm">
-    <button data-cm="out">Koti → Työ<small class="cmKm">20 km</small></button>
-    <button data-cm="back">Työ → Koti<small class="cmKm">20 km</small></button>
-  </div>
-  <h2 id="dfTitle">Lisää muu ajo</h2>
+  <div id="activeDrive"></div>
+  <h2 id="dfTitle">Uusi ajo</h2>
+  <p class="muted" id="dfHint" style="margin-top:-6px">Aloita ajo lähtiessä ja päätä se perillä, tai täytä kaikki tiedot ja tallenna valmis ajo.</p>
   <form id="df" autocomplete="off">
-    <div class="row"><div><label for="dDate">Päivä</label><input type="date" id="dDate" required></div><div><label for="dTime">Klo</label><input type="time" id="dTime"></div></div>
+    <label for="dDate">Päivä</label><input type="date" id="dDate" required>
+    <div class="row"><div><label for="dTime">Klo alku</label><input type="time" id="dTime"></div><div><label for="dEnd">Klo loppu</label><input type="time" id="dEnd"></div></div>
     <label for="dFrom">Lähtö</label><input id="dFrom" required>
     <label for="dTo">Määränpää</label><input id="dTo" required>
     <label for="dPurp">Tarkoitus</label><input id="dPurp" placeholder="esim. asiakaskäynti, satama, koulutus" required>
     <div class="row"><div><label for="dO1">Mittari alussa</label><input id="dO1" inputmode="numeric"></div><div><label for="dO2">Mittari lopussa</label><input id="dO2" inputmode="numeric"></div></div>
-    <label for="dKm">Kilometrit</label><input id="dKm" inputmode="decimal" required>
+    <label for="dKm">Kilometrit</label><input id="dKm" inputmode="decimal">
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="dClaim" style="width:22px;min-height:22px" checked> Mukaan matkalaskulle</label>
-    <div class="row" style="margin-top:12px"><button type="submit" style="background:var(--ink);color:var(--bg)">Tallenna ajo</button><button type="button" id="dCancel" hidden>Peru</button></div>
+    <div class="btns" style="margin-top:12px"><button type="button" id="dStart">Aloita ajo</button><button type="submit" id="dSave" style="background:var(--card);color:var(--ink)">Tallenna valmis ajo</button><button type="button" id="dCancel" style="background:var(--card);color:var(--ink)" hidden>Peru muokkaus</button></div>
   </form>
   <div class="row" style="margin:26px 0 12px">
     <button id="aPrev" aria-label="Edellinen kuukausi" style="flex:0 0 48px">‹</button>
@@ -198,7 +196,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
     <label for="sHome">Kotiosoite (ajopäiväkirjaan)</label><input id="sHome">
     <label for="sWork">Työpaikan osoite (ajopäiväkirjaan)</label><input id="sWork">
     <p class="muted">Työmatkanapit kirjaavat ajon merkinnällä Koti ja Työpaikka. Osoitteet näkyvät ajopäiväkirjan otsikossa.</p>
-    <label for="sKm">Työmatka yhteen suuntaan, km</label><input id="sKm" inputmode="decimal">
+    <div class="row"><div><label for="sKm">Työmatka yhteen suuntaan, km</label><input id="sKm" inputmode="decimal"></div><div><label for="sCmin">Työmatkan kesto, min</label><input id="sCmin" inputmode="numeric"></div></div>
     <p class="muted">Muutos koskee uusia kirjauksia. Vanhat ajot pitävät oman kilometrimääränsä.</p>
     <div class="row"><div><label for="sTarget">Päivän tavoite ma–pe, h</label><input id="sTarget" inputmode="decimal"></div><div><label for="sLunch">Ruokatauko, min</label><input id="sLunch" inputmode="numeric"></div></div>
     <label for="sLunchAfter">Vähennä ruokatauko, kun päivässä töitä vähintään (h)</label><input id="sLunchAfter" inputmode="decimal">

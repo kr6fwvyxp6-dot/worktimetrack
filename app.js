@@ -1,10 +1,10 @@
 import {
   pad, ymd, pd, addD, hm, tmin, num, hfmt, withDefaults, dur, createModel, rateFor, MODE_LABEL, dayMode, modeCounts,
-  parseBackup, fromV1, mergeList, backupDue
+  parseBackup, fromV1, mergeList, backupDue, commuteTimes
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.3.2';
+const APP_VERSION = '2.4.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -111,8 +111,9 @@ function renderDrives() {
   const [y, m] = aCur.split('-').map(Number); $('aTitle').textContent = MON[m - 1] + ' ' + y;
   const ds = model.drives.filter(d => d.date.slice(0, 7) === aCur).sort((a, b) => (b.date + b.time) < (a.date + a.time) ? -1 : 1);
   let c = 0, o = 0; ds.forEach(d => d.type === 'commute' ? c += d.km : o += d.km);
+  renderActive();
   $('aSum').textContent = 'Työmatkat ' + fi(c, 0) + ' km · muut ajot ' + fi(o, 0) + ' km';
-  $('driveList').innerHTML = ds.length ? ds.map(d => '<li class="tap" data-id="' + esc(d.id) + '"><span class="muted nowrap">' + fdate(d.date) + '<br>' + esc(d.time || '') + '</span><span class="g">' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted">' + esc(d.purpose) + '</span></span><span class="r">' + fi(d.km, 0) + ' km</span></li>').join('') : '<li class="empty">Ei ajoja tässä kuussa.</li>';
+  $('driveList').innerHTML = ds.length ? ds.map(d => '<li class="tap" data-id="' + esc(d.id) + '"><span class="muted nowrap">' + fdate(d.date) + '<br>' + dTimes(d) + '</span><span class="g">' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted">' + esc(d.purpose) + '</span></span><span class="r">' + (d.active ? 'käynnissä' : fi(d.km, 0) + ' km') + '</span></li>').join('') : '<li class="empty">Ei ajoja tässä kuussa.</li>';
 }
 function renderTrash() {
   const items = [...data.sessions.filter(s => s.deleted_at).map(s => ({ s: 'sessions', r: s, t: 'Työjakso ' + fdate(s.date) + ' ' + esc(s.start) + '–' + esc(s.end || '…') })),
@@ -127,7 +128,7 @@ let undoFn = null, toastTimer = null;
 function toast(t, u, label = 'Peru') { $('toastT').textContent = t; undoFn = u; $('toastU').hidden = !u; $('toastU').textContent = label; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 5000); }
 $('toastU').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('on'); render(); };
 const runningSession = () => data.sessions.find(x => !x.end && !x.deleted_at);
-const commute = (now, out) => ({ id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? 'Koti' : 'Työpaikka', to: out ? 'Työpaikka' : 'Koti', purpose: 'Asunnon ja työpaikan välinen matka', km: num(S().km), claim: false });
+const commute = (now, out) => ({ id: rid(), date: ymd(now), ...commuteTimes(now.getHours() * 60 + now.getMinutes(), out, S().commuteMin), type: 'commute', from: out ? 'Koti' : 'Työpaikka', to: out ? 'Työpaikka' : 'Koti', purpose: 'Asunnon ja työpaikan välinen matka', km: num(S().km), claim: false });
 const gone = r => Object.assign({}, r, { deleted_at: Date.now() });
 // Työn aloitus: etätyö tai toimisto. Toimisto kirjaa samalla ajon kotoa töihin (yksi tallennus, Peru perii molemmat).
 function startWork(mode) {
@@ -219,26 +220,66 @@ function drawDay() {
 }
 
 /* ---------- ajot ---------- */
+// Ajo voi olla käynnissä (active: true): aloitettu lähtiessä, päätetään perillä mittarilukemalla.
 let editDrive = null;
-function resetDF() { editDrive = null; $('df').reset(); $('dDate').value = today(); $('dTime').value = hm(new Date()); $('dClaim').checked = true; $('dfTitle').textContent = 'Lisää muu ajo'; $('dCancel').hidden = true; }
+const activeDrive = () => data.drives.find(d => d.active && !d.deleted_at);
+function resetDF() {
+  editDrive = null; $('df').reset(); $('dDate').value = today(); $('dTime').value = hm(new Date()); $('dEnd').value = ''; $('dClaim').checked = true;
+  $('dfTitle').textContent = 'Uusi ajo'; $('dCancel').hidden = true; $('dfHint').hidden = false; $('dStart').hidden = !!activeDrive();
+}
 resetDF();
 const odo = () => { const a = num($('dO1').value), b = num($('dO2').value); if (a && b > a) $('dKm').value = String(b - a); };
 $('dO1').oninput = odo; $('dO2').oninput = odo;
 $('dCancel').onclick = resetDF;
+const formDrive = () => Object.assign({}, editDrive || {}, { id: editDrive?.id || rid(), date: $('dDate').value, time: $('dTime').value, end: $('dEnd').value, type: editDrive?.type || 'other', from: $('dFrom').value.trim(), to: $('dTo').value.trim(), purpose: $('dPurp').value.trim(), odo1: $('dO1').value.trim(), odo2: $('dO2').value.trim(), km: num($('dKm').value), claim: $('dClaim').checked });
 $('df').onsubmit = e => {
   e.preventDefault();
-  const x = Object.assign({}, editDrive || {}, { id: editDrive?.id || rid(), date: $('dDate').value, time: $('dTime').value, type: editDrive?.type || 'other', from: $('dFrom').value.trim(), to: $('dTo').value.trim(), purpose: $('dPurp').value.trim(), odo1: $('dO1').value.trim(), odo2: $('dO2').value.trim(), km: num($('dKm').value), claim: $('dClaim').checked });
-  if (!x.date || !x.km) { $('dKm').focus(); return; }
+  const x = formDrive();
+  if (!x.date || !x.km) { $('dKm').focus(); toast('Anna kilometrit tai mittarilukemat'); return; }
+  delete x.active;
   const was = editDrive;
   write([['drives', x]]); aCur = x.date.slice(0, 7);
   toast(was ? 'Ajo päivitetty' : 'Ajo tallennettu, ' + fi(x.km, 0) + ' km', was ? () => write([['drives', was]]) : () => softDel('drives', x));
   resetDF(); render();
 };
+$('dStart').onclick = () => {
+  if (activeDrive() || !$('df').reportValidity()) return;
+  const x = Object.assign(formDrive(), { active: true, end: '', odo2: '', km: 0 });
+  if (!x.time) x.time = hm(new Date());
+  write([['drives', x]]); aCur = x.date.slice(0, 7);
+  toast('Ajo aloitettu klo ' + x.time, () => softDel('drives', x));
+  resetDF(); render(); window.scrollTo(0, 0);
+};
+function renderActive() {
+  const d = activeDrive(), box = $('activeDrive');
+  $('dStart').hidden = !!d || !!editDrive;
+  if (!d) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div style="background:var(--field);border-radius:16px;padding:14px 14px 16px;margin-bottom:18px"><h2 style="margin:0 0 4px">Ajo käynnissä</h2>' +
+    '<p style="margin:0">' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted" style="color:inherit;opacity:.8">' + esc(d.purpose) + ' · alkoi ' + fdate(d.date) + ' klo ' + esc(d.time) + (d.odo1 ? ' · mittari ' + esc(d.odo1) : '') + '</span></p>' +
+    '<div class="row"><div><label for="aO2" style="color:inherit">Mittari lopussa</label><input id="aO2" inputmode="numeric"></div><div><label for="aKm" style="color:inherit">Kilometrit</label><input id="aKm" inputmode="decimal"></div></div>' +
+    '<div class="btns" style="margin-top:12px"><button id="aFinish">Päätä ajo</button><button id="aDrop" style="background:var(--bg);color:var(--bad)">Peru ajo</button></div></div>';
+  $('aO2').oninput = () => { const a = num(d.odo1), b = num($('aO2').value); if (a && b > a) $('aKm').value = String(b - a); };
+  $('aFinish').onclick = () => {
+    const km = num($('aKm').value);
+    if (!km) { $('aKm').focus(); toast('Anna mittarilukema tai kilometrit'); return; }
+    const now = new Date(), n = Object.assign({}, d, { end: hm(now), odo2: $('aO2').value.trim(), km });
+    delete n.active;
+    write([['drives', n]]);
+    toast('Ajo päätetty klo ' + n.end + ', ' + fi(km, 0) + ' km', () => write([['drives', d]]));
+  };
+  let armed = false;
+  $('aDrop').onclick = () => {
+    if (!armed) { armed = true; $('aDrop').textContent = 'Vahvista: peru ajo'; return; }
+    softDel('drives', d); toast('Ajo peruttu', () => restore('drives', d));
+  };
+}
+const dTimes = d => esc(d.time || '') + (d.end ? '–' + esc(d.end) : '');
 $('driveList').onclick = e => {
   const li = e.target.closest('[data-id]'); if (!li) return; const d = model.drives.find(x => x.id === li.dataset.id); if (!d) return;
-  $('sheetBody').innerHTML = '<div class="row" style="margin-bottom:8px"><h2 style="margin:0">' + fdate(d.date) + ' ' + esc(d.time || '') + '</h2><button id="xc" style="flex:0 0 auto">Sulje</button></div><p>' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted">' + esc(d.purpose) + ' · ' + fi(d.km, 0) + ' km' + (d.claim ? ' · matkalaskulle' : '') + '</span></p><div class="btns"><button id="xe">Muokkaa</button><button id="xd" style="background:var(--card);color:var(--bad)">Poista ajo</button></div>';
+  if (d.active) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  $('sheetBody').innerHTML = '<div class="row" style="margin-bottom:8px"><h2 style="margin:0">' + fdate(d.date) + ' ' + dTimes(d) + '</h2><button id="xc" style="flex:0 0 auto">Sulje</button></div><p>' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted">' + esc(d.purpose) + ' · ' + fi(d.km, 0) + ' km' + (d.claim ? ' · matkalaskulle' : '') + '</span></p><div class="btns"><button id="xe">Muokkaa</button><button id="xd" style="background:var(--card);color:var(--bad)">Poista ajo</button></div>';
   $('sheet').classList.add('on'); $('xc').onclick = closeSheet;
-  $('xe').onclick = () => { editDrive = d; $('dDate').value = d.date; $('dTime').value = d.time || ''; $('dFrom').value = d.from; $('dTo').value = d.to; $('dPurp').value = d.purpose; $('dO1').value = d.odo1 || ''; $('dO2').value = d.odo2 || ''; $('dKm').value = String(d.km); $('dClaim').checked = d.claim !== false; $('dfTitle').textContent = 'Muokkaa ajoa'; $('dCancel').hidden = false; closeSheet(); $('df').scrollIntoView({ behavior: 'smooth' }); };
+  $('xe').onclick = () => { editDrive = d; $('dDate').value = d.date; $('dTime').value = d.time || ''; $('dEnd').value = d.end || ''; $('dFrom').value = d.from; $('dTo').value = d.to; $('dPurp').value = d.purpose; $('dO1').value = d.odo1 || ''; $('dO2').value = d.odo2 || ''; $('dKm').value = String(d.km); $('dClaim').checked = d.claim !== false; $('dfTitle').textContent = 'Muokkaa ajoa'; $('dfHint').hidden = true; $('dStart').hidden = true; $('dCancel').hidden = false; closeSheet(); $('df').scrollIntoView({ behavior: 'smooth' }); };
   let armed = false;
   $('xd').onclick = () => {
     if (!armed) { armed = true; $('xd').textContent = 'Vahvista poisto'; return; }
@@ -247,8 +288,8 @@ $('driveList').onclick = e => {
 };
 
 /* ---------- asetukset ---------- */
-const SF = { sName: 'name', sReg: 'reg', sHome: 'home', sWork: 'work', sKm: 'km', sTarget: 'target', sLunch: 'lunch', sLunchAfter: 'lunchAfter', sStart: 'start', sOpen: 'open', sLimit: 'limit', sWarn: 'warn' };
-const NUMF = ['km', 'target', 'lunch', 'lunchAfter', 'open', 'limit', 'warn'];
+const SF = { sName: 'name', sReg: 'reg', sHome: 'home', sWork: 'work', sKm: 'km', sCmin: 'commuteMin', sTarget: 'target', sLunch: 'lunch', sLunchAfter: 'lunchAfter', sStart: 'start', sOpen: 'open', sLimit: 'limit', sWarn: 'warn' };
+const NUMF = ['km', 'commuteMin', 'target', 'lunch', 'lunchAfter', 'open', 'limit', 'warn'];
 function fillSettings() {
   const st = S(); $('sLunchWd').checked = st.lunchWeekdays !== false; for (const [id, k] of Object.entries(SF)) $(id).value = NUMF.includes(k) ? String(st[k]).replace('.', ',') : st[k];
   const y = new Date().getFullYear(), ys = [...new Set([y - 1, y, y + 1, ...Object.keys(st.rates).map(Number)])].sort();
@@ -302,7 +343,7 @@ function range() { const a = $('rFrom').value, b = $('rTo').value; return a && b
 function collect() {
   const r = range(); if (!r) return null; const [a, b] = r, f = model.firstDate(), days = [], drives = [];
   for (let d = a; d <= b; d = addD(d, 1)) { const i = model.info(d); if (i.ss.length || (f && d >= f && d <= today())) days.push(i); }
-  for (const x of model.drives) if (x.date >= a && x.date <= b) drives.push(x);
+  for (const x of model.drives) if (!x.active && x.date >= a && x.date <= b) drives.push(x);
   drives.sort((x, y) => (x.date + x.time) < (y.date + y.time) ? -1 : 1); return { a, b, days, drives };
 }
 function renderReport() {
@@ -334,11 +375,11 @@ $('xXlsx').onclick = async () => {
     const counts = f && i.date >= f && i.date < today(); if (counts) run += i.diff;
     w.push([fdateY(i.date), WD[pd(i.date).getDay()], MODE_LABEL[dayMode(i.ss)] || '', i.ss.map(s => s.start + '–' + (s.end || '')).join(', '), +(i.gross / 60).toFixed(2), Math.round(i.lunch), +(i.net / 60).toFixed(2), +(i.target / 60).toFixed(2), counts ? +(i.diff / 60).toFixed(2) : '', counts ? +(run / 60).toFixed(2) : '', i.off ? 'x' : '']);
   });
-  const a = [['Päivä', 'Klo', 'Tyyppi', 'Lähtö', 'Määränpää', 'Tarkoitus', 'Mittari alku', 'Mittari loppu', 'km', 'Matkalaskulle', '€/km', '€']];
-  c.drives.forEach(x => { const rr = rate(x.date), cl = x.claim !== false; a.push([fdateY(x.date), x.time || '', x.type === 'commute' ? 'Koti–työ' : 'Muu ajo', x.from, x.to, x.purpose, x.odo1 || '', x.odo2 || '', x.km, cl ? 'kyllä' : 'ei', cl ? rr : '', cl ? +(x.km * rr).toFixed(2) : '']); });
+  const a = [['Päivä', 'Klo alku', 'Klo loppu', 'Tyyppi', 'Lähtö', 'Määränpää', 'Tarkoitus', 'Mittari alku', 'Mittari loppu', 'km', 'Matkalaskulle', '€/km', '€']];
+  c.drives.forEach(x => { const rr = rate(x.date), cl = x.claim !== false; a.push([fdateY(x.date), x.time || '', x.end || '', x.type === 'commute' ? 'Koti–työ' : 'Muu ajo', x.from, x.to, x.purpose, x.odo1 || '', x.odo2 || '', x.km, cl ? 'kyllä' : 'ei', cl ? rr : '', cl ? +(x.km * rr).toFixed(2) : '']); });
   const wb = XLSX.utils.book_new(), s1 = XLSX.utils.aoa_to_sheet(w), s2 = XLSX.utils.aoa_to_sheet(a);
   s1['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 10 }, { wch: 26 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }];
-  s2['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 9 }, { wch: 22 }, { wch: 22 }, { wch: 30 }, { wch: 10 }, { wch: 10 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 8 }];
+  s2['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 6 }, { wch: 9 }, { wch: 22 }, { wch: 22 }, { wch: 30 }, { wch: 10 }, { wch: 10 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 8 }];
   XLSX.utils.book_append_sheet(wb, s1, 'Työaika'); XLSX.utils.book_append_sheet(wb, s2, 'Ajot');
   const metaSheet = XLSX.utils.aoa_to_sheet([['Nimi', st.name], ['Ajanjakso', fdateY(c.a) + ' – ' + fdateY(c.b)], ['Rekisterinumero', st.reg], ['Kotiosoite', st.home], ['Työpaikan osoite', st.work], ['Joustosaldo jakson lopussa h', +(run / 60).toFixed(2)], ['Etäpäivät', modeCounts(c.days).remote], ['Toimistopäivät', modeCounts(c.days).office]]);
   XLSX.utils.book_append_sheet(wb, metaSheet, 'Tiedot');
@@ -351,7 +392,7 @@ async function pdf(kind) {
   const claim = kind === 'claim', rows = c.drives.filter(x => claim ? x.claim !== false : true);
   const title = claim ? 'Matkalasku – kilometrikorvaukset' : 'Ajopäiväkirja';
   const cols = claim ? [['Päivä', 24], ['Klo', 14], ['Lähtö', 56], ['Määränpää', 56], ['Tarkoitus', 60], ['km', 16, 1], ['€/km', 18, 1], ['€', 20, 1]]
-    : [['Päivä', 24], ['Klo', 14], ['Lähtö', 50], ['Määränpää', 50], ['Tarkoitus', 62], ['Mittari alku', 22, 1], ['Mittari loppu', 22, 1], ['km', 16, 1]];
+    : [['Päivä', 22], ['Alku', 12], ['Loppu', 13], ['Lähtö', 46], ['Määränpää', 46], ['Tarkoitus', 58], ['Mittari alku', 22, 1], ['Mittari loppu', 24, 1], ['km', 16, 1]];
   const L = 14, W = 269; let y = 0, page = 1;
   const head = () => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(title, L, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
@@ -365,7 +406,7 @@ async function pdf(kind) {
   rows.forEach(x => {
     if (y > 190) { doc.setFontSize(8); doc.text('Sivu ' + page, L + W, 203, { align: 'right' }); doc.addPage(); page++; doc.setFontSize(10); head(); }
     const rr = rate(x.date), e = x.km * rr; km += x.km; eur += e; x.type === 'commute' ? ck += x.km : ok += x.km;
-    const v = claim ? [fdateY(x.date), x.time || '', x.from, x.to, x.purpose, fi(x.km, 0), fi(rr, 2), fi(e, 2)] : [fdateY(x.date), x.time || '', x.from, x.to, x.purpose, x.odo1 || '', x.odo2 || '', fi(x.km, 0)];
+    const v = claim ? [fdateY(x.date), x.time || '', x.from, x.to, x.purpose, fi(x.km, 0), fi(rr, 2), fi(e, 2)] : [fdateY(x.date), x.time || '', x.end || '', x.from, x.to, x.purpose, x.odo1 || '', x.odo2 || '', fi(x.km, 0)];
     let cx = L; cols.forEach(([h, w, r], i) => { const t = cut(v[i], w); r ? doc.text(t, cx + w - 1, y, { align: 'right' }) : doc.text(t, cx + 1, y); cx += w; });
     doc.setDrawColor(220); doc.line(L, y + 2, L + W, y + 2); y += 6.5;
   });
