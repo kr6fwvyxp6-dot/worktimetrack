@@ -1,7 +1,7 @@
 // Service worker: tallentaa sovelluksen tiedostot laitteelle, jotta se toimii ilman verkkoa.
 // Kun julkaiset muutoksia, nosta VERSION-numeroa: puhelin hakee silloin uudet tiedostot.
 // Tämä koskee vain sovelluksen koodia. Käyttäjän tiedot ovat IndexedDB:ssä, eikä tämä tiedosto koske niihin.
-const VERSION = 'v2.3.0';
+const VERSION = 'v2.3.1';
 const CACHE = 'tyoaika-' + VERSION;
 const FILES = [
   './', 'index.html', 'app.js', 'calc.js', 'store.js', 'manifest.webmanifest',
