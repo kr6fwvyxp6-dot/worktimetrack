@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -141,7 +141,7 @@ $('punch').onclick = () => {
 };
 document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
   const st = S(), now = new Date(), out = b.dataset.cm === 'out';
-  const x = { id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? st.home : st.work, to: out ? st.work : st.home, purpose: 'Asunnon ja työpaikan välinen matka', km: num(st.km), claim: false };
+  const x = { id: rid(), date: ymd(now), time: hm(now), type: 'commute', from: out ? 'Koti' : 'Työpaikka', to: out ? 'Työpaikka' : 'Koti', purpose: 'Asunnon ja työpaikan välinen matka', km: num(st.km), claim: false };
   write([['drives', x]]);
   toast((out ? 'Koti → Työ' : 'Työ → Koti') + ' kirjattu, ' + fi(x.km, 0) + ' km', () => softDel('drives', x));
 });
@@ -320,7 +320,7 @@ $('xXlsx').onclick = async () => {
   s1['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 26 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }];
   s2['!cols'] = [{ wch: 11 }, { wch: 6 }, { wch: 9 }, { wch: 22 }, { wch: 22 }, { wch: 30 }, { wch: 10 }, { wch: 10 }, { wch: 7 }, { wch: 10 }, { wch: 6 }, { wch: 8 }];
   XLSX.utils.book_append_sheet(wb, s1, 'Työaika'); XLSX.utils.book_append_sheet(wb, s2, 'Ajot');
-  const metaSheet = XLSX.utils.aoa_to_sheet([['Nimi', st.name], ['Ajanjakso', fdateY(c.a) + ' – ' + fdateY(c.b)], ['Rekisterinumero', st.reg], ['Joustosaldo jakson lopussa h', +(run / 60).toFixed(2)]]);
+  const metaSheet = XLSX.utils.aoa_to_sheet([['Nimi', st.name], ['Ajanjakso', fdateY(c.a) + ' – ' + fdateY(c.b)], ['Rekisterinumero', st.reg], ['Kotiosoite', st.home], ['Työpaikan osoite', st.work], ['Joustosaldo jakson lopussa h', +(run / 60).toFixed(2)]]);
   XLSX.utils.book_append_sheet(wb, metaSheet, 'Tiedot');
   await saveFile(fname('Tyoaika ja ajot', c) + '.xlsx', XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 };
@@ -336,7 +336,8 @@ async function pdf(kind) {
   const head = () => {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(title, L, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
     doc.text('Nimi: ' + (st.name || '________________') + '     Rekisterinumero: ' + (st.reg || '________') + '     Ajanjakso: ' + fdateY(c.a) + ' – ' + fdateY(c.b), L, 23);
-    y = 32; doc.setFont('helvetica', 'bold'); let x = L; cols.forEach(([h, w, r]) => { r ? doc.text(h, x + w - 1, y, { align: 'right' }) : doc.text(h, x + 1, y); x += w; });
+    y = 32;
+    if (!claim && (st.home || st.work)) { doc.text('Koti: ' + (st.home || '–') + '     Työpaikka: ' + (st.work || '–'), L, 29); y = 37; } doc.setFont('helvetica', 'bold'); let x = L; cols.forEach(([h, w, r]) => { r ? doc.text(h, x + w - 1, y, { align: 'right' }) : doc.text(h, x + 1, y); x += w; });
     doc.setDrawColor(0); doc.line(L, y + 2, L + W, y + 2); y += 8; doc.setFont('helvetica', 'normal');
   };
   const cut = (t, w) => { t = String(t ?? ''); while (t && doc.getTextWidth(t) > w - 2) t = t.slice(0, -1); return t; };

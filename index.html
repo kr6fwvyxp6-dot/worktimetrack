@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Työaika">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -38,8 +38,10 @@ button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #22a06b;outline-offset:2px}
 input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);width:100%;max-width:100%}
 /* iOS: päivä- ja kellonaikakentillä on oma vähimmäisleveys, joka leventää sivua; tämä antaa niiden kutistua. */
-input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left}
-input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;height:44px;line-height:42px;padding-top:0;padding-bottom:0;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;line-height:42px;min-height:42px}
+/* Tilapalkin alue: sovellus piirtyy koko näytölle, joten tilapalkin alle tulee kiinteä tumma kaista (tilapalkin teksti on valkoinen). */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:light-dark(#0b0b0b,#0f2a1c);z-index:30}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
 .muted{color:var(--mute);font-size:14px}
@@ -189,8 +191,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
   <form id="sf" autocomplete="off">
     <label for="sName">Nimi (raportteihin)</label><input id="sName">
     <label for="sReg">Auton rekisterinumero</label><input id="sReg">
-    <label for="sHome">Kotiosoite</label><input id="sHome">
-    <label for="sWork">Työpaikan osoite</label><input id="sWork">
+    <label for="sHome">Kotiosoite (ajopäiväkirjaan)</label><input id="sHome">
+    <label for="sWork">Työpaikan osoite (ajopäiväkirjaan)</label><input id="sWork">
+    <p class="muted">Työmatkanapit kirjaavat ajon merkinnällä Koti ja Työpaikka. Osoitteet näkyvät ajopäiväkirjan otsikossa.</p>
     <label for="sKm">Työmatka yhteen suuntaan, km</label><input id="sKm" inputmode="decimal">
     <p class="muted">Muutos koskee uusia kirjauksia. Vanhat ajot pitävät oman kilometrimääränsä.</p>
     <div class="row"><div><label for="sTarget">Päivän tavoite ma–pe, h</label><input id="sTarget" inputmode="decimal"></div><div><label for="sLunch">Ruokatauko, min</label><input id="sLunch" inputmode="numeric"></div></div>

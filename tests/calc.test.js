@@ -170,3 +170,8 @@ test('arkipäivän tavoite vähennetään vasta kun päivän työt on tehty', ()
   const over = createModel({ settings: { start: '2026-12-07' }, sessions: [S('2026-12-07', '08:00', null, { ts })] }, () => ts + 9 * 60 * 60000);
   assert.equal(over.saldoNow('2026-12-07').total, 60);     // kesken mutta yli tavoitteen: 9:00 − 0:30 − 7:30
 });
+
+test('osoitteilla ei ole oletusarvoja (työmatkat kirjataan merkinnöillä Koti ja Työpaikka)', () => {
+  assert.equal(withDefaults({}).home, '');
+  assert.equal(withDefaults({ home: 'Kotikatu 1' }).home, 'Kotikatu 1');
+});
