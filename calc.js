@@ -15,7 +15,7 @@ export const hfmt = (m, sign) => {
 };
 
 export const DEF = {
-  name: '', reg: '', home: 'Koti', work: 'Työpaikka', km: 20, target: 7.5, lunch: 30, lunchAfter: 4, lunchWeekdays: true,
+  name: '', reg: '', home: '', work: '', km: 20, target: 7.5, lunch: 30, lunchAfter: 4, lunchWeekdays: true,
   start: '', open: 0, limit: 80, warn: 70, rates: { 2026: 0.55, 2027: 0.58 }
 };
 export const withDefaults = v => {
