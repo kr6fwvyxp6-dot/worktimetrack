@@ -10,7 +10,8 @@ Yksinkertainen työajan, joustosaldon ja työajojen seuranta iPhonelle. Sovellus
 - "Ei tavoitetta" -päivä (loma, sairaus, arkipyhä). Tyhjä arkipäivä vähentää saldoa 7,5 h (joustovapaa).
 - Joustosaldo, raja 80 h ja varoitus 70 h alkaen (asetuksia). Alkusaldo ja seurannan alkupäivä. Saldo sisältää myös tämän päivän: kertymä näkyy heti, ja arkipäivän vaje vähennetään, kun päivän työt on leimattu loppuun.
 - Työmatkanapit Koti → Työ ja Työ → Koti. Kilometrit tallentuvat kirjaukseen, joten asetuksen muutos ei muuta vanhoja. Työmatkat eivät oletuksena mene matkalaskulle (voi muuttaa ajon muokkauksesta).
-- Muut ajot: päivä, klo, lähtö, määränpää, tarkoitus, mittarilukemat, km ja "mukaan matkalaskulle".
+- Muut ajot: **Aloita ajo** lähtiessä (päivä, klo, lähtö, määränpää, tarkoitus, mittari alussa) ja **Päätä ajo** perillä (mittari lopussa, kilometrit, päättymisaika). Koko ajon voi myös kirjata kerralla jälkikäteen. Ajopäiväkirjassa on alku- ja loppuaika.
+- Toimiston työmatka-ajoille kirjataan alku- ja loppuaika asetuksen "Työmatkan kesto" mukaan (ajo töihin päättyy aloitushetkeen, ajo kotiin alkaa lopetushetkestä).
 - Kilometrikorvaus €/km vuosittain.
 - Raportit valitulta ajanjaksolta: etä- ja toimistopäivien määrä, Excel (työaika + juokseva saldo, ajot, tiedot), PDF-ajopäiväkirja ja PDF-matkalasku (liitteeksi matkalaskuohjelmaan, ilman allekirjoituskohtia).
 

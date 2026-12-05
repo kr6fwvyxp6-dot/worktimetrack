@@ -188,3 +188,12 @@ test('etä- ja toimistopäivien laskenta', async () => {
   const infos = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'].map(d => m.info(d));
   assert.deepEqual(modeCounts(infos), { office: 2, remote: 1 });
 });
+
+test('työmatkan kellonajat toimiston aloituksesta ja lopetuksesta', async () => {
+  const { commuteTimes } = await import('../calc.js');
+  assert.deepEqual(commuteTimes(8 * 60, true, 30), { time: '07:30', end: '08:00' });
+  assert.deepEqual(commuteTimes(16 * 60 + 15, false, 30), { time: '16:15', end: '16:45' });
+  assert.deepEqual(commuteTimes(10, true, 30), { time: '00:00', end: '00:10' });     // ei edelliselle päivälle
+  assert.deepEqual(commuteTimes(1430, false, 30), { time: '23:50', end: '23:59' });  // ei seuraavalle päivälle
+  assert.equal(withDefaults({}).commuteMin, 30);
+});

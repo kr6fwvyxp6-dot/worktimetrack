@@ -15,7 +15,7 @@ export const hfmt = (m, sign) => {
 };
 
 export const DEF = {
-  name: '', reg: '', home: '', work: '', km: 20, target: 7.5, lunch: 30, lunchAfter: 4, lunchWeekdays: true,
+  name: '', reg: '', home: '', work: '', km: 20, commuteMin: 30, target: 7.5, lunch: 30, lunchAfter: 4, lunchWeekdays: true,
   start: '', open: 0, limit: 80, warn: 70, rates: { 2026: 0.55, 2027: 0.58 }
 };
 export const withDefaults = v => {
@@ -154,6 +154,15 @@ export function modeCounts(infos) {
   const c = { office: 0, remote: 0 };
   for (const i of infos) { const m = dayMode(i.ss); if (m) c[m]++; }
   return c;
+}
+
+/* ---------- työmatkan kellonajat ---------- */
+// Toimiston aloitus kirjaa ajon, joka päättyy aloitushetkeen; lopetus ajon, joka alkaa lopetushetkestä.
+// Kesto asetuksista (min). Pysytään saman päivän sisällä (00:00–23:59).
+export function commuteTimes(nowMin, out, minutes) {
+  const clamp = m => Math.max(0, Math.min(1439, m)), f = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const d = Math.max(0, Math.round(minutes || 0));
+  return out ? { time: f(clamp(nowMin - d)), end: f(clamp(nowMin)) } : { time: f(clamp(nowMin)), end: f(clamp(nowMin + d)) };
 }
 
 export const BACKUP_DAYS = 7;
