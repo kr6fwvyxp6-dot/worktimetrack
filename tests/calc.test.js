@@ -197,3 +197,10 @@ test('työmatkan kellonajat toimiston aloituksesta ja lopetuksesta', async () =>
   assert.deepEqual(commuteTimes(1430, false, 30), { time: '23:50', end: '23:59' });  // ei seuraavalle päivälle
   assert.equal(withDefaults({}).commuteMin, 30);
 });
+
+test('kilometrikorvauksen vuodet: korvausvuodet, kuluva vuosi ja lisättävä vuosi', async () => {
+  const { rateYears } = await import('../calc.js');
+  assert.deepEqual(rateYears({ 2026: 0.55, 2027: 0.58 }, 2026), [2026, 2027]);
+  assert.deepEqual(rateYears({ 2026: 0.55, 2027: 0.58 }, 2026, 2028), [2026, 2027, 2028]);
+  assert.deepEqual(rateYears({ 2026: 0.55 }, 2029), [2026, 2029]);
+});

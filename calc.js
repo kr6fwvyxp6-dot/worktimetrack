@@ -90,6 +90,10 @@ export function createModel(data, nowFn = () => Date.now()) {
   return { st, sessionsOn, saldoNow, dayMeta: d => days.get(d) || {}, info, firstDate, saldoUntil, drives };
 }
 
+// Asetuksissa näytettävät kilometrikorvausvuodet: vuodet, joille on korvaus, ja kuluva vuosi (+ lisättävä vuosi).
+export const rateYears = (rates, year, extra) =>
+  [...new Set([year, ...Object.keys(rates).map(Number), ...(extra ? [extra] : [])])].sort((a, b) => a - b);
+
 // Kilometrikorvaus €/km päivän vuodelle; jos vuotta ei ole, viimeisin tiedossa oleva.
 export const rateFor = (date, rates) => {
   const ks = Object.keys(rates).sort();

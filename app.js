@@ -1,10 +1,10 @@
 import {
-  pad, ymd, pd, addD, hm, tmin, num, hfmt, withDefaults, dur, createModel, rateFor, MODE_LABEL, dayMode, modeCounts,
+  pad, ymd, pd, addD, hm, tmin, num, hfmt, withDefaults, dur, createModel, rateFor, rateYears, MODE_LABEL, dayMode, modeCounts,
   parseBackup, fromV1, mergeList, backupDue, commuteTimes
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.5.0';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -121,12 +121,32 @@ function renderDrives() {
   $('aSum').textContent = 'Työmatkat ' + fi(c, 0) + ' km · muut ajot ' + fi(o, 0) + ' km';
   $('driveList').innerHTML = ds.length ? ds.map(d => '<li class="tap" data-id="' + esc(d.id) + '"><span class="muted nowrap">' + fdate(d.date) + '<br>' + dTimes(d) + '</span><span class="g">' + esc(d.from) + ' → ' + esc(d.to) + '<br><span class="muted">' + esc(d.purpose) + '</span></span><span class="r">' + (d.active ? 'käynnissä' : fi(d.km, 0) + ' km') + '</span></li>').join('') : '<li class="empty">Ei ajoja tässä kuussa.</li>';
 }
+// Pysyvä poisto IndexedDB:stä ja muistista. Vain jo poistetuiksi merkityille kirjauksille.
+async function purge(dels) {
+  dels = dels.filter(([s, k]) => data[s].some(r => r.id === k && r.deleted_at));
+  try { await store.delMany(dels); }
+  catch (e) { console.error(e); toast('Poisto ei onnistunut'); return; }
+  for (const [s, k] of dels) data[s] = data[s].filter(r => r.id !== k);
+  rebuild(); render();
+}
 function renderTrash() {
   const items = [...data.sessions.filter(s => s.deleted_at).map(s => ({ s: 'sessions', r: s, t: 'Työjakso ' + fdate(s.date) + ' ' + esc(s.start) + '–' + esc(s.end || '…') })),
     ...data.drives.filter(d => d.deleted_at).map(d => ({ s: 'drives', r: d, t: 'Ajo ' + fdate(d.date) + ' ' + esc(d.from) + ' → ' + esc(d.to) + ', ' + fi(d.km, 0) + ' km' }))]
     .sort((a, b) => b.r.deleted_at - a.r.deleted_at).slice(0, 30);
-  $('trashList').innerHTML = items.length ? items.map((x, i) => '<li><span class="g">' + x.t + '<br><span class="muted">poistettu ' + fstamp(x.r.deleted_at) + '</span></span><button data-tr="' + i + '" style="flex:0 0 auto">Palauta</button></li>').join('') : '<li class="empty">Ei poistettuja kirjauksia.</li>';
+  $('trashList').innerHTML = items.length ? items.map((x, i) => '<li style="flex-wrap:wrap"><span class="g" style="flex:1 1 100%">' + x.t + '<br><span class="muted">poistettu ' + fstamp(x.r.deleted_at) + '</span></span><button data-tr="' + i + '" style="flex:1">Palauta</button><button data-purge="' + i + '" style="flex:1;color:var(--bad)">Poista</button></li>').join('') : '<li class="empty">Ei poistettuja kirjauksia.</li>';
   $('trashList').querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const x = items[+b.dataset.tr]; restore(x.s, x.r); toast('Kirjaus palautettu'); });
+  // Pysyvä poisto vaatii toisen napautuksen eikä sitä voi perua.
+  $('trashList').querySelectorAll('[data-purge]').forEach(b => { let armed = false; b.onclick = () => {
+    if (!armed) { armed = true; b.textContent = 'Poista pysyvästi?'; return; }
+    const x = items[+b.dataset.purge]; purge([[x.s, x.r.id]]).then(() => toast('Kirjaus poistettu pysyvästi'));
+  }; });
+  const all = [...data.sessions.filter(s => s.deleted_at).map(s => ['sessions', s.id]), ...data.drives.filter(d => d.deleted_at).map(d => ['drives', d.id])];
+  const btn = $('trashAll'); btn.hidden = !all.length; btn.textContent = 'Poista kaikki pysyvästi (' + all.length + ')';
+  let armedAll = false;
+  btn.onclick = () => {
+    if (!armedAll) { armedAll = true; btn.textContent = 'Vahvista: poista ' + all.length + ' kirjausta pysyvästi'; return; }
+    purge(all).then(() => toast(all.length + ' kirjausta poistettu pysyvästi'));
+  };
 }
 
 /* ---------- toiminnot ---------- */
@@ -296,10 +316,12 @@ $('driveList').onclick = e => {
 /* ---------- asetukset ---------- */
 const SF = { sName: 'name', sReg: 'reg', sHome: 'home', sWork: 'work', sKm: 'km', sCmin: 'commuteMin', sTarget: 'target', sLunch: 'lunch', sLunchAfter: 'lunchAfter', sStart: 'start', sOpen: 'open', sLimit: 'limit', sWarn: 'warn' };
 const NUMF = ['km', 'commuteMin', 'target', 'lunch', 'lunchAfter', 'open', 'limit', 'warn'];
+let rateExtra = null;
 function fillSettings() {
   const st = S(); $('sLunchWd').checked = st.lunchWeekdays !== false; for (const [id, k] of Object.entries(SF)) $(id).value = NUMF.includes(k) ? String(st[k]).replace('.', ',') : st[k];
-  const y = new Date().getFullYear(), ys = [...new Set([y - 1, y, y + 1, ...Object.keys(st.rates).map(Number)])].sort();
-  $('rates').innerHTML = '<label>Kilometrikorvaus €/km vuosittain</label><div class="row" style="flex-wrap:wrap">' + ys.map(v => '<div style="flex:1 1 100px"><span class="muted">' + v + '</span><input data-y="' + v + '" inputmode="decimal" value="' + esc(st.rates[v] != null ? String(st.rates[v]).replace('.', ',') : '') + '"></div>').join('') + '</div><p class="muted">Verohallinnon verovapaa enimmäismäärä oli 0,55 €/km vuonna 2026 ja on 0,58 €/km vuonna 2027. Käytä työnantajasi hyväksymää määrää.</p>';
+  const ys = rateYears(st.rates, new Date().getFullYear(), rateExtra);
+  $('rates').innerHTML = '<label>Kilometrikorvaus €/km vuosittain</label><div class="row" style="flex-wrap:wrap">' + ys.map(v => '<div style="flex:1 1 100px"><span class="muted">' + v + '</span><input data-y="' + v + '" inputmode="decimal" value="' + esc(st.rates[v] != null ? String(st.rates[v]).replace('.', ',') : '') + '"></div>').join('') + '</div><button type="button" id="rateAdd" style="margin-top:8px">+ Lisää vuosi ' + (ys[ys.length - 1] + 1) + '</button><p class="muted">Tyhjennä kenttä, jos vuotta ei tarvita. Verohallinnon verovapaa enimmäismäärä oli 0,55 €/km vuonna 2026 ja on 0,58 €/km vuonna 2027. Käytä työnantajasi hyväksymää määrää.</p>';
+  $('rateAdd').onclick = () => { rateExtra = ys[ys.length - 1] + 1; fillSettings(); const i = $('rates').querySelector('[data-y="' + rateExtra + '"]'); if (i) i.focus(); };
   $('rates').querySelectorAll('input').forEach(i => i.onchange = () => { const r = Object.assign({}, S().rates); if (i.value.trim() === '') delete r[i.dataset.y]; else r[i.dataset.y] = num(i.value); setS({ rates: r }); });
   $('appVer').textContent = 'Työaika ja ajot, versio ' + APP_VERSION;
 }
