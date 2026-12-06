@@ -217,10 +217,11 @@ body.nohero main{padding-top:env(safe-area-inset-top)}
     <label for="bkIn" style="margin:6px 0 0">Tuo varmuuskopiosta</label>
     <input type="file" id="bkIn" accept=".json,application/json" aria-label="Tuo varmuuskopio">
   </div>
-  <p class="muted">Tuonti yhdistää tiedot nykyisiin: mitään ei poisteta, ja saman kirjauksen uudempi muutos voittaa. Myös ensimmäisen version varmuuskopio käy.</p>
+  <p class="muted">Tuonti yhdistää tiedot nykyisiin: mitään ei poisteta, ja saman kirjauksen uudempi muutos voittaa.</p>
   <h2 style="margin-top:26px">Poistetut kirjaukset</h2>
-  <p class="muted">Poistetut työjaksot ja ajot jäävät talteen, ja ne voi palauttaa täältä.</p>
+  <p class="muted">Poistetut työjaksot ja ajot jäävät talteen, ja ne voi palauttaa täältä. Poista-napilla kirjaus poistetaan pysyvästi.</p>
   <ul class="list" id="trashList"></ul>
+  <button id="trashAll" style="width:100%;margin-top:10px;color:var(--bad)" hidden>Poista kaikki pysyvästi</button>
   <p class="muted" id="appVer" style="margin-top:20px"></p>
 </section>
 </main>

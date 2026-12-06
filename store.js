@@ -56,3 +56,17 @@ export async function putMany(writes) {
 }
 
 export const put = (store, rec) => putMany([[store, rec]]);
+
+// Pysyvä poisto (vain käyttäjän vahvistamana Poistetut kirjaukset -listasta). dels = [[store, key], ...]
+export async function delMany(dels) {
+  if (!dels.length) return;
+  const db = await open();
+  const names = [...new Set(dels.map(d => d[0]))];
+  return new Promise((ok, no) => {
+    const tx = db.transaction(names, 'readwrite');
+    for (const [s, k] of dels) tx.objectStore(s).delete(k);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => no(tx.error || new Error('idb-delete'));
+    tx.onabort = () => no(tx.error || new Error('idb-abort'));
+  });
+}

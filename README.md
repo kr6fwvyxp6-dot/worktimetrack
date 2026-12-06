@@ -19,7 +19,7 @@ Yksinkertainen työajan, joustosaldon ja työajojen seuranta iPhonelle. Sovellus
 
 - Tiedot tallentuvat puhelimen sovellusmuistiin (IndexedDB). Jokainen työjakso, ajo ja päivän lisätieto on oma tietueensa, ja tallennus vahvistetaan ennen kuin yläreunaan tulee "Tallennettu tähän puhelimeen klo …". Jos tallennus epäonnistuu, sama kohta muuttuu punaiseksi.
 - Sovellus pyytää selaimelta pysyvää tallennusta (`navigator.storage.persist()`), jotta iOS ei siivoa tietoja tilan vähetessä.
-- Poistettu kirjaus ei katoa: sen voi perua heti ilmoituksen Peru-napista tai palauttaa myöhemmin kohdasta Asetukset → Poistetut kirjaukset.
+- Poistettu kirjaus ei katoa: sen voi perua heti ilmoituksen Peru-napista tai palauttaa myöhemmin kohdasta Asetukset → Poistetut kirjaukset. Samasta kohdasta kirjauksen voi myös poistaa pysyvästi (vahvistus vaaditaan, ei peruttavissa).
 - **Varmuuskopio:** iOS ei anna verkkosivun tallentaa tiedostoja taustalla, joten täysin automaattista varmuuskopiota ei voi tehdä. Kun edellisestä varmuuskopiosta on kulunut viikko, sovellus näyttää yläreunassa napin **Ota varmuuskopio**. Napautus avaa jakovalikon, josta valitaan **Tallenna Tiedostoihin** ja esimerkiksi iCloud Drive. Viimeisimmän varmuuskopion aika näkyy asetuksissa.
 - **Tuonti yhdistää**, ei korvaa: mitään ei poisteta, ja saman kirjauksen uudempi muutos voittaa. Tuonti hyväksyy myös ensimmäisen version (prototyypin) varmuuskopion.
 
@@ -83,4 +83,4 @@ Säännöt jatkokehitykseen, jotta tiedot eivät koskaan katoa:
 2. **Tietokannan rakenne muutetaan vain migraatiolla.** Nosta `DB_VER` tiedostossa `store.js` ja lisää muutos `onupgradeneeded`-käsittelijään. Migraatio saa lisätä tai muuntaa tietoja, mutta ei koskaan poistaa tietovarastoa (object store) tai tietueita.
 3. **Uudet kentät ovat valinnaisia** ja niille on oletusarvo luettaessa, jotta vanhat kirjaukset toimivat sellaisinaan.
 4. **Varmuuskopion tuonti pysyy taaksepäin yhteensopivana:** jokainen vanha `version` (1, 2, …) pitää pystyä tuomaan. Lisää testi `tests/calc.test.js`-tiedostoon.
-5. Poisto on aina pehmeä (`deleted_at`), ja jokaisella tietueella on `updated_at`.
+5. Poisto on aina pehmeä (`deleted_at`), ja jokaisella tietueella on `updated_at`. Ainoa pysyvä poisto on käyttäjän vahvistama poisto Poistetut kirjaukset -listasta.
