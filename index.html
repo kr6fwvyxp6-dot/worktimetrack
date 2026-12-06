@@ -55,7 +55,10 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .hero{background:var(--field);padding:calc(10px + env(safe-area-inset-top)) 0 12px}
 /* Koti-valikon sovellus: iPhone piirtää tilapalkin sivun päälle. Varataan sille aina tilaa (vähintään 50 px),
    koska tilapalkin asetus luetaan vain asennushetkellä eikä turva-alue ole silloin aina käytettävissä. */
-@media (display-mode: standalone){.hero{padding-top:calc(max(env(safe-area-inset-top),50px) + 8px)}body::before{height:max(env(safe-area-inset-top),50px)}}
+/* Ajot-, Raportit- ja Asetukset-sivuilla saldo-osio piilotetaan (nohero); sisältö alkaa silloin tilapalkin alapuolelta. */
+body.nohero .hero{display:none}
+body.nohero main{padding-top:env(safe-area-inset-top)}
+@media (display-mode: standalone){.hero{padding-top:calc(max(env(safe-area-inset-top),50px) + 8px)}body::before{height:max(env(safe-area-inset-top),50px)}body.nohero main{padding-top:max(env(safe-area-inset-top),50px)}}
 .hero .lab{font-size:13px;font-weight:600}
 .hero .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .saldo{font-size:36px;line-height:1.1;margin:2px 0 2px;color:var(--mintInk)}
