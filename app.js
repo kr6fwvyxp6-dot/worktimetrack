@@ -4,7 +4,7 @@ import {
 } from './calc.js';
 import * as store from './store.js';
 
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,7 +48,13 @@ const softDel = (s, rec) => write([[s, Object.assign({}, rec, { deleted_at: Date
 const restore = (s, rec) => { const r = Object.assign({}, rec); delete r.deleted_at; return write([[s, r]]); };
 const hasData = () => data.sessions.length + data.drives.length > 0;
 
+// Saldo-osio näkyy vain Kello- ja Päivät-sivuilla, ellei tallennuksessa ole ongelmaa (silloin aina).
+function heroVisibility() {
+  const problem = saveState.dbError || !saveState.ok;
+  document.body.classList.toggle('nohero', !problem && !['kello', 'paivat'].includes(view));
+}
 function showSync() {
+  heroVisibility();
   const el = $('sync');
   if (saveState.dbError) { el.className = 'sync bad'; el.textContent = 'Tallennus ei ole käytettävissä tässä selaimessa. Tiedot eivät säily!'; }
   else if (!saveState.ok) { el.className = 'sync bad'; el.textContent = 'Viimeisin tallennus epäonnistui. Ota varmuuskopio heti ja avaa sovellus uudelleen.'; }
@@ -166,7 +172,7 @@ $('tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; view = b.dataset.v;
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
-  if (view === 'asetukset') fillSettings(); render(); window.scrollTo(0, 0);
+  if (view === 'asetukset') fillSettings(); heroVisibility(); render(); window.scrollTo(0, 0);
 };
 const shiftM = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 $('mPrev').onclick = () => { mCur = shiftM(mCur, -1); renderDays(); }; $('mNext').onclick = () => { mCur = shiftM(mCur, 1); renderDays(); };
